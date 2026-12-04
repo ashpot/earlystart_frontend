@@ -397,19 +397,22 @@ const [testSending, setTestSending] = useState(false);
     setSuccess("");
 
     try {
-      const response = await fetch(`${API_URL}//campaigns/${campaignId}/emails/${email.id}/`, {
+      const response = await fetch(`${API_URL}/campaigns/${campaignId}/emails/${email.id}/`, {
         method: "PATCH",
         headers: getHeaders(),
         body: JSON.stringify({ is_active: !email.is_active }),
       });
 
-      const result = await response.json();
+      const result = await response.json().catch(() => ({}));
 
-      if (!response.ok) {
+        if (!response.ok) {
         throw new Error(
-          result.detail || result.message || `Unable to ${action} email.`
+            result.error ||
+            result.detail ||
+            result.message ||
+            `Unable to ${action} email.`
         );
-      }
+        }
 
       setSuccess(`Email ${action}d successfully.`);
       await loadData();
@@ -420,43 +423,49 @@ const [testSending, setTestSending] = useState(false);
     }
   };
 
-  const handleDelete = async (email) => {
-    if (
-      !window.confirm(
-        `Delete "${email.name}"? Emails with delivery history cannot be deleted.`
-      )
-    ) {
-      return;
-    }
+  
+const handleDelete = async (email) => {
+  if (
+    !window.confirm(
+      `Delete "${email.name}"? Emails with delivery history cannot be deleted.`
+    )
+  ) {
+    return;
+  }
 
-    setProcessingId(email.id);
-    setError("");
-    setSuccess("");
+  setProcessingId(email.id);
+  setError("");
+  setSuccess("");
 
-    try {
-      const response = await fetch(`${API_URL}/emails/${email.id}/`, {
+  try {
+    const response = await fetch(
+      `${API_URL}/campaigns/${campaignId}/emails/${email.id}/`,
+      {
         method: "DELETE",
         headers: getHeaders(),
-      });
-
-      if (!response.ok) {
-        const result = await response.json();
-
-        throw new Error(
-          result.detail ||
-          result.message ||
-          "Unable to delete campaign email."
-        );
       }
+    );
 
-      setSuccess("Campaign email deleted successfully.");
-      await loadData();
-    } catch (err) {
-      setError(err.message || "Unable to delete campaign email.");
-    } finally {
-      setProcessingId(null);
+    const result = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(
+        result.error ||
+        result.detail ||
+        result.message ||
+        "Unable to delete campaign email."
+      );
     }
-  };
+
+    setSuccess(result.message || "Campaign email deleted successfully.");
+    await loadData();
+  } catch (err) {
+    setError(err.message || "Unable to delete campaign email.");
+  } finally {
+    setProcessingId(null);
+  }
+};
+
 
   const inputClass =
     "mt-2 w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";

@@ -10,7 +10,8 @@ import {
   FaPowerOff,
   FaChevronLeft,
   FaChevronRight,
-  FaEnvelope
+  FaEnvelope,
+  FaUsers
 } from "react-icons/fa";
 
 import { useAuth } from "../../context/AuthContext";
@@ -81,6 +82,13 @@ export default function CampaignsPage() {
   });
 
   const [processingId, setProcessingId] = useState(null);
+  const [enrollmentCampaign, setEnrollmentCampaign] = useState(null);
+const [parentSearch, setParentSearch] = useState("");
+const [parents, setParents] = useState([]);
+const [selectedParents, setSelectedParents] = useState([]);
+const [parentsLoading, setParentsLoading] = useState(false);
+const [enrollmentMode, setEnrollmentMode] = useState("all");
+const [enrollmentLoading, setEnrollmentLoading] = useState(false);
 
   const toggleSidebar = useCallback(() => {
     setIsSidebarCollapsed((previous) => !previous);
@@ -249,6 +257,117 @@ export default function CampaignsPage() {
       setProcessingId(null);
     }
   };
+
+  const loadEligibleParents = async (campaignId, search = "") => {
+  setParentsLoading(true);
+  setError("");
+
+  try {
+    const params = new URLSearchParams({
+      page: "1",
+      page_size: "20",
+      search,
+    });
+
+    const response = await fetch(
+      `${API_URL}/campaigns/${campaignId}/eligible-parents/?${params}`,
+      { headers: getHeaders() }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || "Unable to load parents.");
+    }
+
+    setParents(result.results || []);
+  } catch (err) {
+    setError(err.message);
+  } finally {
+    setParentsLoading(false);
+  }
+};
+
+const openEnrollmentModal = async (campaign) => {
+  setEnrollmentCampaign(campaign);
+  setEnrollmentMode("all");
+  setParentSearch("");
+  setParents([]);
+  setSelectedParents([]);
+
+  await loadEligibleParents(campaign.id);
+};
+
+const toggleParentSelection = (parentId) => {
+  setSelectedParents((previous) =>
+    previous.includes(parentId)
+      ? previous.filter((id) => id !== parentId)
+      : [...previous, parentId]
+  );
+};
+
+const handleEnrollParents = async () => {
+  if (!enrollmentCampaign) return;
+
+  if (
+    enrollmentMode === "selected" &&
+    selectedParents.length === 0
+  ) {
+    setError("Please select at least one parent.");
+    return;
+  }
+
+  const confirmed = window.confirm(
+    enrollmentMode === "all"
+      ? `Enroll all eligible parents in "${enrollmentCampaign.name}"?`
+      : `Enroll ${selectedParents.length} selected parent(s) in "${enrollmentCampaign.name}"?`
+  );
+
+  if (!confirmed) return;
+
+  setEnrollmentLoading(true);
+  setError("");
+  setSuccess("");
+
+  try {
+    const payload =
+      enrollmentMode === "all"
+        ? { all_parents: true }
+        : { parent_ids: selectedParents };
+
+    const response = await fetch(
+      `${API_URL}/campaigns/${enrollmentCampaign.id}/enroll/`,
+      {
+        method: "POST",
+        headers: getHeaders(),
+        body: JSON.stringify(payload),
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        result.error || "Unable to enroll parents."
+      );
+    }
+
+    setSuccess(
+      `Enrollment completed. ${result.enrolled} parent(s) enrolled, ` +
+      `${result.already_enrolled} already enrolled, ` +
+      `${result.without_email} without email. ` +
+      `${result.deliveries_scheduled} email deliveries scheduled.`
+    );
+
+    setEnrollmentCampaign(null);
+    setSelectedParents([]);
+
+  } catch (err) {
+    setError(err.message);
+  } finally {
+    setEnrollmentLoading(false);
+  }
+};
 
   const totalPages = Math.max(
     1,
@@ -574,6 +693,17 @@ export default function CampaignsPage() {
                             >
                               <FaEdit />
                             </button>
+                            {campaign.trigger === "MANUAL" && (
+                                <button
+                                    type="button"
+                                    title="Enroll parents"
+                                    onClick={() => openEnrollmentModal(campaign)}
+                                    disabled={!campaign.is_active}
+                                    className="rounded-lg p-2 text-blue-600 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                >
+                                    <FaUsers />
+                                </button>
+                                )}
 
                             <button
                               type="button"
@@ -664,7 +794,195 @@ export default function CampaignsPage() {
               </div>
             )}
           </section>
+          
+          {enrollmentCampaign && (
+  <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
+    <div className="w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-xl">
 
+      <div className="flex items-center justify-between border-b border-gray-100 p-5">
+        <div>
+          <h2 className="text-lg font-bold text-gray-900">
+            Enroll Parents
+          </h2>
+          <p className="mt-1 text-sm text-gray-500">
+            {enrollmentCampaign.name}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setEnrollmentCampaign(null)}
+          className="rounded-lg px-3 py-2 text-gray-500 hover:bg-gray-100"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div className="space-y-5 p-5">
+
+        <div>
+          <label className="mb-2 block text-sm font-semibold text-gray-700">
+            Who should be enrolled?
+          </label>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+
+            <button
+              type="button"
+              onClick={() => setEnrollmentMode("all")}
+              className={`rounded-xl border p-4 text-left ${
+                enrollmentMode === "all"
+                  ? "border-indigo-500 bg-indigo-50"
+                  : "border-gray-200 hover:bg-gray-50"
+              }`}
+            >
+              <FaUsers className="mb-2 text-xl text-indigo-600" />
+              <p className="font-semibold text-gray-900">
+                All Parents
+              </p>
+              <p className="mt-1 text-xs text-gray-500">
+                Enroll every eligible parent with an email address.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setEnrollmentMode("selected")}
+              className={`rounded-xl border p-4 text-left ${
+                enrollmentMode === "selected"
+                  ? "border-indigo-500 bg-indigo-50"
+                  : "border-gray-200 hover:bg-gray-50"
+              }`}
+            >
+              <FaSearch className="mb-2 text-xl text-indigo-600" />
+              <p className="font-semibold text-gray-900">
+                Select Parents
+              </p>
+              <p className="mt-1 text-xs text-gray-500">
+                Search and select specific parents.
+              </p>
+            </button>
+
+          </div>
+        </div>
+
+        {enrollmentMode === "selected" && (
+          <>
+            <div>
+              <input
+                type="text"
+                value={parentSearch}
+                onChange={(e) => setParentSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    loadEligibleParents(
+                      enrollmentCampaign.id,
+                      parentSearch
+                    );
+                  }
+                }}
+                placeholder="Search by parent name or email..."
+                className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-indigo-500"
+              />
+
+              <button
+                type="button"
+                onClick={() =>
+                  loadEligibleParents(
+                    enrollmentCampaign.id,
+                    parentSearch
+                  )
+                }
+                className="mt-2 rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
+              >
+                Search Parents
+              </button>
+            </div>
+
+            <div className="max-h-64 overflow-y-auto rounded-xl border border-gray-200">
+
+              {parentsLoading ? (
+                <p className="p-5 text-center text-sm text-gray-500">
+                  Loading parents...
+                </p>
+              ) : parents.length ? (
+                parents.map((parent) => (
+                  <label
+                    key={parent.id}
+                    className="flex cursor-pointer items-center gap-3 border-b border-gray-100 p-4 last:border-0 hover:bg-gray-50"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedParents.includes(parent.id)}
+                      onChange={() =>
+                        toggleParentSelection(parent.id)
+                      }
+                      className="h-4 w-4 rounded border-gray-300 text-indigo-600"
+                    />
+
+                    <div>
+                      <p className="text-sm font-semibold text-gray-800">
+                        {parent.first_name} {parent.last_name}
+                      </p>
+                      <p className="text-xs text-gray-500">
+                        {parent.email}
+                      </p>
+                    </div>
+                  </label>
+                ))
+              ) : (
+                <p className="p-5 text-center text-sm text-gray-500">
+                  No eligible parents found.
+                </p>
+              )}
+
+            </div>
+
+            <p className="text-sm font-medium text-indigo-700">
+              {selectedParents.length} parent(s) selected
+            </p>
+          </>
+        )}
+
+        {enrollmentMode === "all" && (
+          <p className="rounded-xl bg-blue-50 p-4 text-sm text-blue-800">
+            All eligible parent accounts with email addresses will be
+            enrolled. Parents already enrolled in this campaign will
+            be skipped.
+          </p>
+        )}
+
+      </div>
+
+      <div className="flex justify-end gap-3 border-t border-gray-100 p-5">
+
+        <button
+          type="button"
+          onClick={() => setEnrollmentCampaign(null)}
+          disabled={enrollmentLoading}
+          className="rounded-xl border border-gray-200 px-5 py-3 text-sm font-semibold text-gray-600 hover:bg-gray-50"
+        >
+          Cancel
+        </button>
+
+        <button
+          type="button"
+          onClick={handleEnrollParents}
+          disabled={
+            enrollmentLoading ||
+            (enrollmentMode === "selected" &&
+              selectedParents.length === 0)
+          }
+          className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {enrollmentLoading ? "Enrolling..." : "Confirm Enrollment"}
+        </button>
+
+      </div>
+
+    </div>
+  </div>
+)}
           <footer className="mt-8 pb-4 text-center text-xs text-gray-400">
             Earlystart Communications
           </footer>
