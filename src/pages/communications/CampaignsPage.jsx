@@ -89,6 +89,13 @@ const [selectedParents, setSelectedParents] = useState([]);
 const [parentsLoading, setParentsLoading] = useState(false);
 const [enrollmentMode, setEnrollmentMode] = useState("all");
 const [enrollmentLoading, setEnrollmentLoading] = useState(false);
+const [parentPage, setParentPage] = useState(1);
+
+const [parentPagination, setParentPagination] = useState({
+  count: 0,
+  next: null,
+  previous: null,
+});
 
   const toggleSidebar = useCallback(() => {
     setIsSidebarCollapsed((previous) => !previous);
@@ -258,29 +265,45 @@ const [enrollmentLoading, setEnrollmentLoading] = useState(false);
     }
   };
 
-  const loadEligibleParents = async (campaignId, search = "") => {
+ 
+const loadEligibleParents = async (
+  campaignId,
+  search = "",
+  page = 1
+) => {
   setParentsLoading(true);
   setError("");
 
   try {
     const params = new URLSearchParams({
-      page: "1",
+      page: String(page),
       page_size: "20",
-      search,
+      search: search.trim(),
     });
 
     const response = await fetch(
-      `${API_URL}/campaigns/${campaignId}/eligible-parents/?${params}`,
+      `${API_URL}/campaigns/${campaignId}/eligible-parents/?${params.toString()}`,
       { headers: getHeaders() }
     );
 
     const result = await response.json();
 
     if (!response.ok) {
-      throw new Error(result.error || "Unable to load parents.");
+      throw new Error(
+        result.error || "Unable to load parents."
+      );
     }
 
     setParents(result.results || []);
+
+    setParentPagination({
+      count: result.count || 0,
+      next: result.next || null,
+      previous: result.previous || null,
+    });
+
+    setParentPage(page);
+
   } catch (err) {
     setError(err.message);
   } finally {
@@ -288,14 +311,23 @@ const [enrollmentLoading, setEnrollmentLoading] = useState(false);
   }
 };
 
-const openEnrollmentModal = async (campaign) => {
+
+const openEnrollmentModal = (campaign) => {
   setEnrollmentCampaign(campaign);
   setEnrollmentMode("all");
   setParentSearch("");
   setParents([]);
   setSelectedParents([]);
+  setParentPage(1);
 
-  await loadEligibleParents(campaign.id);
+  setParentPagination({
+    count: 0,
+    next: null,
+    previous: null,
+  });
+
+  setError("");
+  setSuccess("");
 };
 
 const toggleParentSelection = (parentId) => {
@@ -874,12 +906,14 @@ const handleEnrollParents = async () => {
                 value={parentSearch}
                 onChange={(e) => setParentSearch(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") {
+                if (e.key === "Enter") {
+                    setParentPage(1);
                     loadEligibleParents(
-                      enrollmentCampaign.id,
-                      parentSearch
+                    enrollmentCampaign.id,
+                    parentSearch,
+                    1
                     );
-                  }
+                }
                 }}
                 placeholder="Search by parent name or email..."
                 className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-indigo-500"
@@ -887,12 +921,14 @@ const handleEnrollParents = async () => {
 
               <button
                 type="button"
-                onClick={() =>
-                  loadEligibleParents(
-                    enrollmentCampaign.id,
-                    parentSearch
-                  )
-                }
+                onClick={() => {
+                    setParentPage(1);
+                    loadEligibleParents(
+                        enrollmentCampaign.id,
+                        parentSearch,
+                        1
+                    );
+                    }}
                 className="mt-2 rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200"
               >
                 Search Parents
@@ -937,6 +973,51 @@ const handleEnrollParents = async () => {
               )}
 
             </div>
+
+            <div className="flex items-center justify-between gap-3">
+  <p className="text-xs text-gray-500">
+    {parentPagination.count} eligible parents
+  </p>
+
+  <div className="flex items-center gap-2">
+    <button
+      type="button"
+      disabled={!parentPagination.previous || parentsLoading}
+      onClick={() =>
+        loadEligibleParents(
+          enrollmentCampaign.id,
+          parentSearch,
+          parentPage - 1
+        )
+      }
+      className="rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+    >
+      Previous
+    </button>
+
+    <span className="text-sm font-medium text-gray-600">
+      {parentPage} / {Math.max(
+        1,
+        Math.ceil(parentPagination.count / 20)
+      )}
+    </span>
+
+    <button
+      type="button"
+      disabled={!parentPagination.next || parentsLoading}
+      onClick={() =>
+        loadEligibleParents(
+          enrollmentCampaign.id,
+          parentSearch,
+          parentPage + 1
+        )
+      }
+      className="rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+    >
+      Next
+    </button>
+  </div>
+</div>
 
             <p className="text-sm font-medium text-indigo-700">
               {selectedParents.length} parent(s) selected
