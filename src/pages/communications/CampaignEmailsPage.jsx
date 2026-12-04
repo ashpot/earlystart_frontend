@@ -243,7 +243,7 @@ const [testSending, setTestSending] = useState(false);
 
     try {
       const url = editingId
-        ? `${API_URL}/emails/${editingId}/`
+        ? `${API_URL}/campaigns/${campaignId}/emails/${editingId}/`
         : `${API_URL}/campaigns/${campaignId}/emails/`;
 
       const response = await fetch(url, {
@@ -397,7 +397,7 @@ const [testSending, setTestSending] = useState(false);
     setSuccess("");
 
     try {
-      const response = await fetch(`${API_URL}/emails/${email.id}/`, {
+      const response = await fetch(`${API_URL}//campaigns/${campaignId}/emails/${email.id}/`, {
         method: "PATCH",
         headers: getHeaders(),
         body: JSON.stringify({ is_active: !email.is_active }),
