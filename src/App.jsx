@@ -48,6 +48,7 @@ import EditUserPage from "./pages/EditUserPage";
 import UsersPage from "./pages/UsersPage";
 import UserDetailsPage from "./pages/UserDetailsPage";
 
+
 import CourseListPage from './pages/CourseListPage';
 import ManagePaymentPage from './pages/ManagePaymentPage';
 import ManageCurriculumPage from './pages/ManageCurriculumPage';
@@ -80,6 +81,12 @@ import LearnerAnalyticsPage from "./pages/LearnerAnalyticsPage";
 import LearnerDetailPage from "./pages/LearnerDetailPage";
 import ParentAnalyticsPage from "./pages/ParentAnalyticsPage";
 import ParentDetailPage from "./pages/ParentDetailPage";
+import CommunicationsOverview from "./pages/communications/CommunicationsOverview";
+import CampaignsPage from "./pages/communications/CampaignsPage";
+import CampaignForm from "./pages/communications/CampaignForm";
+import CampaignEmailsPage from "./pages/communications/CampaignEmailsPage";
+import EmailHistoryPage from "./pages/communications/EmailHistoryPage";
+import CampaignEnrollmentsPage from "./pages/communications/CampaignEnrollmentsPage";
 
 import NotFoundPage from "./pages/NotFoundPage";
 
@@ -480,6 +487,41 @@ function App() {
               </ProtectedRoute>
             }
           />
+
+          <Route
+            path="communications"
+            element={<CommunicationsOverview />}
+          />
+          <Route
+            path="communications/campaigns"
+            element={<CampaignsPage />}
+          />
+          <Route
+            path="communications/campaigns"
+            element={<CampaignsPage />}
+          />
+
+          <Route
+            path="communications/campaigns/new"
+            element={<CampaignForm />}
+          />
+
+          <Route
+            path="communications/campaigns/:id"
+            element={<CampaignForm />}
+          />
+          <Route
+            path="communications/campaigns/:id/emails"
+            element={<CampaignEmailsPage />}
+          />
+          <Route
+          path="communications/email-history"
+          element={<EmailHistoryPage />}
+        />
+        <Route
+          path="communications/enrollments"
+          element={<CampaignEnrollmentsPage />}
+        />
 
           {/* Finance */}
           <Route path="payments" element={<ManagePaymentPage />} />

@@ -1,7 +1,7 @@
 
 // src/config/adminNavigation.js
 
-import { FaHome, FaUser, FaVideo, FaAward, FaShoppingCart, FaQuestionCircle, FaChartBar } from "react-icons/fa";
+import { FaHome, FaUser, FaVideo, FaAward, FaShoppingCart, FaQuestionCircle, FaChartBar, FaEnvelope } from "react-icons/fa";
 import {
   FaPenToSquare,
   FaChartLine,
@@ -150,6 +150,28 @@ export const adminNavigation = [
       },
     ],
   },
+  {
+  label: "Communications",
+  icon: FaEnvelope,
+  children: [
+    {
+      label: "Overview",
+      path: "/admin/communications",
+    },
+    {
+      label: "Email Campaigns",
+      path: "/admin/communications/campaigns",
+    },
+    {
+      label: "Enrollments",
+      path: "/admin/communications/enrollments",
+    },
+    {
+      label: "Email History",
+      path: "/admin/communications/email-history",
+    },
+  ],
+},
   {
     label: "Support & Content",
     icon: IoMdSettings,
