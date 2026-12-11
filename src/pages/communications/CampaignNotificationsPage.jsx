@@ -33,6 +33,10 @@ const initialNotification = {
   delay_minutes: 0,
   sequence_order: 1,
   is_active: true,
+  delivery_conditions: {
+    match: "ALL",
+    conditions: [],
+  },
 };
 
 const formatDelay = (minutes) => {
@@ -44,6 +48,57 @@ const formatDelay = (minutes) => {
 
   const days = value / 1440;
   return `${days} day${days === 1 ? "" : "s"}`;
+};
+
+const DELIVERY_CONDITION_OPTIONS = [
+  {
+    value: "HAS_CHILD",
+    label: "Has at least one child",
+    description: "The parent has added a student profile.",
+  },
+  {
+    value: "NO_CHILD",
+    label: "Has no children",
+    description: "The parent has not added any student profiles.",
+  },
+  {
+    value: "SUBSCRIBED",
+    label: "Has an active Pro subscription",
+    description: "The parent is currently on the Pro plan.",
+  },
+  {
+    value: "NOT_SUBSCRIBED",
+    label: "Does not have an active Pro subscription",
+    description: "The parent is on Free or their Pro subscription has expired.",
+  },
+];
+
+const normalizeDeliveryConditions = (value) => {
+  const validValues = DELIVERY_CONDITION_OPTIONS.map((item) => item.value);
+  const conditions = Array.isArray(value?.conditions)
+    ? value.conditions.filter((item) => validValues.includes(item))
+    : [];
+
+  return {
+    match: value?.match === "ANY" ? "ANY" : "ALL",
+    conditions: [...new Set(conditions)],
+  };
+};
+
+const getDeliveryConditionSummary = (value) => {
+  const rules = normalizeDeliveryConditions(value);
+
+  if (!rules.conditions.length) return "All enrolled users";
+
+  const labels = rules.conditions
+    .map((condition) =>
+      DELIVERY_CONDITION_OPTIONS.find((item) => item.value === condition)?.label
+    )
+    .filter(Boolean);
+
+  return `${rules.match === "ALL" ? "All" : "Any"}: ${labels.join(
+    rules.match === "ALL" ? " + " : " OR "
+  )}`;
 };
 
 const unwrapList = (result) =>
@@ -116,6 +171,10 @@ export default function CampaignNotificationsPage() {
   const resetForm = () => {
     setForm({
       ...initialNotification,
+      delivery_conditions: {
+        match: "ALL",
+        conditions: [],
+      },
       sequence_order: notifications.length + 1,
     });
 
@@ -132,6 +191,25 @@ export default function CampaignNotificationsPage() {
     }));
   };
 
+  const handleDeliveryConditionChange = (condition, checked) => {
+    setForm((previous) => {
+      const current = normalizeDeliveryConditions(
+        previous.delivery_conditions
+      );
+      const conditions = checked
+        ? [...current.conditions, condition]
+        : current.conditions.filter((item) => item !== condition);
+
+      return {
+        ...previous,
+        delivery_conditions: {
+          ...current,
+          conditions,
+        },
+      };
+    });
+  };
+
   const handleEdit = (notification) => {
     setEditingId(notification.id);
 
@@ -144,6 +222,9 @@ export default function CampaignNotificationsPage() {
       delay_minutes: notification.delay_minutes ?? 0,
       sequence_order: notification.sequence_order ?? 1,
       is_active: Boolean(notification.is_active),
+      delivery_conditions: normalizeDeliveryConditions(
+        notification.delivery_conditions
+      ),
     });
 
     setShowForm(true);
@@ -167,6 +248,9 @@ export default function CampaignNotificationsPage() {
       sequence_order: Number(form.sequence_order),
       image: form.image.trim(),
       deep_link: form.deep_link.trim(),
+      delivery_conditions: normalizeDeliveryConditions(
+        form.delivery_conditions
+      ),
     };
 
     try {
@@ -521,6 +605,99 @@ export default function CampaignNotificationsPage() {
                     </label>
                   </div>
 
+                  {/* Condition-based delivery */}
+                  <div className="md:col-span-2 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-5">
+                    <div className="mb-4">
+                      <h3 className="font-semibold text-gray-900">
+                        Delivery Conditions
+                      </h3>
+                      <p className="mt-1 text-sm text-gray-500">
+                        Choose which enrolled parents should receive this
+                        notification. Leave all conditions unchecked to send
+                        it to everyone in the campaign audience.
+                      </p>
+                    </div>
+
+                    <div className="mb-4 max-w-sm">
+                      <label className={labelClass}>
+                        Condition matching
+                      </label>
+                      <select
+                        value={
+                          form.delivery_conditions?.match === "ANY"
+                            ? "ANY"
+                            : "ALL"
+                        }
+                        onChange={(e) =>
+                          setForm((previous) => ({
+                            ...previous,
+                            delivery_conditions: {
+                              ...normalizeDeliveryConditions(
+                                previous.delivery_conditions
+                              ),
+                              match: e.target.value,
+                            },
+                          }))
+                        }
+                        className={inputClass}
+                      >
+                        <option value="ALL">All conditions must be met</option>
+                        <option value="ANY">At least one condition must be met</option>
+                      </select>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {DELIVERY_CONDITION_OPTIONS.map((condition) => {
+                        const selected =
+                          form.delivery_conditions?.conditions?.includes(
+                            condition.value
+                          ) || false;
+
+                        return (
+                          <label
+                            key={condition.value}
+                            className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${
+                              selected
+                                ? "border-indigo-300 bg-white"
+                                : "border-gray-200 bg-white hover:border-indigo-200"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={selected}
+                              onChange={(e) =>
+                                handleDeliveryConditionChange(
+                                  condition.value,
+                                  e.target.checked
+                                )
+                              }
+                              className="mt-1 h-4 w-4 accent-indigo-600"
+                            />
+                            <span>
+                              <span className="block text-sm font-semibold text-gray-800">
+                                {condition.label}
+                              </span>
+                              <span className="mt-1 block text-xs text-gray-500">
+                                {condition.description}
+                              </span>
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+
+                    <div className="mt-4 rounded-xl border border-indigo-100 bg-white px-4 py-3">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600">
+                        Current targeting
+                      </p>
+                      <p className="mt-1 text-sm font-medium text-gray-800">
+                        {getDeliveryConditionSummary(
+                          form.delivery_conditions
+                        )}
+                      </p>
+                    </div>
+                  </div>
+
                   {form.image && (
                     <div className="md:col-span-2">
                       <p className={labelClass}>Image Preview</p>
@@ -642,6 +819,13 @@ export default function CampaignNotificationsPage() {
                             </span>
                           )}
                         </div>
+
+                        <p className="mt-2 text-xs text-indigo-600">
+                          <span className="font-semibold">Delivery:</span>{" "}
+                          {getDeliveryConditionSummary(
+                            notification.delivery_conditions
+                          )}
+                        </p>
                       </div>
 
                       <div className="flex shrink-0 items-center gap-1">
