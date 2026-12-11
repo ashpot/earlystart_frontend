@@ -88,6 +88,11 @@ import CampaignEmailsPage from "./pages/communications/CampaignEmailsPage";
 import EmailHistoryPage from "./pages/communications/EmailHistoryPage";
 import CampaignEnrollmentsPage from "./pages/communications/CampaignEnrollmentsPage";
 
+import DeviceCampaignsPage from "./pages/communications/DeviceCampaignsPage";
+import CampaignNotificationsPage from "./pages/communications/CampaignNotificationsPage";
+import DeviceCampaignEnrollmentsPage from "./pages/communications/DeviceCampaignEnrollmentsPage";
+import DeviceNotificationLogsPage from "./pages/communications/DeviceNotificationLogsPage";
+
 import NotFoundPage from "./pages/NotFoundPage";
 
 
@@ -521,6 +526,25 @@ function App() {
         <Route
           path="communications/enrollments"
           element={<CampaignEnrollmentsPage />}
+        />
+        <Route
+          path="/admin/communications/device-campaigns"
+          element={<DeviceCampaignsPage />}
+        />
+
+        <Route
+          path="/admin/communications/device-campaigns/:id/notifications"
+          element={<CampaignNotificationsPage />}
+        />
+
+        <Route
+          path="/admin/communications/device-enrollments"
+          element={<DeviceCampaignEnrollmentsPage />}
+        />
+
+        <Route
+          path="/admin/communications/device-notification-logs"
+          element={<DeviceNotificationLogsPage />}
         />
 
           {/* Finance */}

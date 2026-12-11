@@ -170,6 +170,18 @@ export const adminNavigation = [
       label: "Email History",
       path: "/admin/communications/email-history",
     },
+    {
+      label: "Device Notification Campaigns",
+      path: "/admin/communications/device-campaigns",
+    },
+    {
+      label: "Device Campaign Enrollments",
+      path: "/admin/communications/device-enrollments",
+    },
+    {
+      label: "Device Notification Logs",
+      path: "/admin/communications/device-notification-logs",
+    },
   ],
 },
   {
